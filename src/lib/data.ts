@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
+import { friendlyError } from "./errors";
 import type { Facility, Profile, Ticket } from "./types";
 
 type Res = { data: unknown; error: { message: string } | null };
@@ -18,7 +19,7 @@ export async function mustCount(q: PromiseLike<Res & { count: number | null }>):
 }
 
 export function errMsg(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+  return friendlyError(e instanceof Error ? e.message : String(e));
 }
 
 /** Run an async loader on mount and when deps change. */

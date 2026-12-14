@@ -88,17 +88,17 @@ export default function Tickets() {
           </select>
         )}
       </div>
-      <Alert message={res.error ?? ref.error} />
+      <Alert message={res.error ?? ref.error} onRetry={() => { res.reload(); ref.reload(); }} />
       {res.loading && !res.data ? <p>Loading...</p> : !rows.length && !res.error ? <EmptyState>No tickets match this view.</EmptyState> : (
         <div className="card !p-0 overflow-x-auto">
-          <table className="rt">
+          <table className="rt rt-compact">
             <thead><tr><th>#</th><th>Subject</th><th>System</th><th>Priority</th><th>Status</th><th>Assignee</th><th>SLA</th><th>Updated</th></tr></thead>
             <tbody>
               {rows.map((t) => (
                 <tr key={t.id}>
-                  <td data-label="#"><Link to={`/tickets/${t.id}`}>{t.id}</Link></td>
-                  <td data-label="Subject">
-                    <Link to={`/tickets/${t.id}`} className="font-bold text-ink no-underline hover:underline">{t.subject}</Link>
+                  <td data-label="#" className="rt-hide-sm"><Link to={`/tickets/${t.id}`}>{t.id}</Link></td>
+                  <td data-label="" className="rt-full">
+                    <Link to={`/tickets/${t.id}`} className="font-bold text-ink no-underline hover:underline"><span className="font-normal text-muted sm:hidden">#{t.id} </span>{t.subject}</Link>
                     <span className="block text-sm text-muted">{ref.facMap.get(t.facility_id)?.name ?? ""}</span>
                   </td>
                   <td data-label="System">{t.system}</td>

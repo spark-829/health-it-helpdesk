@@ -102,7 +102,7 @@ export default function Faq() {
             className={`rounded-full border px-3 py-1 text-sm font-semibold ${system === s ? "border-primary bg-primary text-white" : "border-line bg-white text-ink"}`}>{s || "All"}</button>
         ))}
       </div>
-      <Alert message={res.error} />
+      <Alert message={res.error} onRetry={res.reload} />
       {res.loading && !res.data ? <p>Loading...</p> : !rows.length && !res.error ? <EmptyState>No answers found. Try other words, or log a ticket.</EmptyState> : (
         <ul className="space-y-2">
           {rows.map((f) => (
@@ -118,7 +118,7 @@ export default function Faq() {
                   <p className="whitespace-pre-wrap">{f.answer}</p>
                   {isStaff && (
                     <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
-                      <span>{f.views + (bump[f.id] ?? 0)} views</span>
+                      <span>{f.views + (bump[f.id] ?? 0)} {f.views + (bump[f.id] ?? 0) === 1 ? "view" : "views"}</span>
                       {f.source_ticket_id && <Link to={`/tickets/${f.source_ticket_id}`}>Source ticket #{f.source_ticket_id}</Link>}
                       <button className="btn btn-ghost btn-sm ml-auto" onClick={() => setDraft({ id: f.id, question: f.question, answer: f.answer, system: f.system, is_published: f.is_published, source_ticket_id: f.source_ticket_id })}>Edit</button>
                       <button className="btn btn-ghost btn-sm" onClick={async () => {

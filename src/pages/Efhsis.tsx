@@ -33,7 +33,7 @@ function RecordPanel({ edit, onClose, onSaved }: { edit: Edit; onClose: () => vo
       <form onSubmit={submit} className="space-y-3">
         <p>{edit.facility.name}. Due {formatDate(dueDate(edit.period))}.</p>
         <Alert message={error} />
-        <Field label="Date submitted"><input className="input" type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label="Date submitted"><input className="input" type="date" required max={manilaDate()} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
         <Field label="Remarks"><textarea className="input" value={remarks} onChange={(e) => setRemarks(e.target.value)} /></Field>
         <button className="btn w-full" disabled={busy}>{busy ? "Saving..." : "Save submission date"}</button>
       </form>
@@ -78,7 +78,7 @@ export default function Efhsis() {
     <div className="space-y-3">
       <h1 className="text-2xl font-bold">{isStaff ? "eFHSIS submission compliance" : "eFHSIS status"}</h1>
       <p className="text-sm text-muted">Reports are due on the 15th of the month after the reporting period. M1 and M2 are shown for each month.</p>
-      <Alert message={res.error ?? ref.error} />
+      <Alert message={res.error ?? ref.error} onRetry={() => { res.reload(); ref.reload(); }} />
       {isStaff && (
         <div className="grid gap-3 md:grid-cols-2">
           <section className="card">

@@ -160,7 +160,7 @@ export default function Accounts() {
           <button key={k} role="tab" aria-selected={tab === k} className="tab" onClick={() => setParams({ tab: k })}>{label}</button>
         ))}
       </div>
-      <Alert message={res.error ?? ref.error} />
+      <Alert message={res.error ?? ref.error} onRetry={() => { res.reload(); ref.reload(); }} />
       {res.loading && !res.data ? <p>Loading...</p> : !rows.length && !res.error ? <EmptyState>No requests in this view.</EmptyState> : (
         <div className="card !p-0 overflow-x-auto">
           <table className="rt">

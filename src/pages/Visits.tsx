@@ -1,5 +1,5 @@
 import { Fragment, useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { errMsg, must, useAsync, useRefData } from "../lib/data";
 import { supabase } from "../lib/supabase";
 import { addMonths, formatDate, manilaDate, monthStartOf } from "../lib/format";
@@ -74,7 +74,8 @@ export default function Visits() {
   const ref = useRefData();
   const [type, setType] = useState("");
   const [province, setProvince] = useState("");
-  const [month, setMonth] = useState("");
+  const [params] = useSearchParams();
+  const [month, setMonth] = useState(() => /^\d{4}-\d{2}$/.test(params.get("month") ?? "") ? params.get("month")! : "");
   const [limit, setLimit] = useState(PAGE);
   const [panel, setPanel] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
@@ -111,7 +112,7 @@ export default function Visits() {
         <input className="input" type="month" aria-label="Month" value={month} onChange={(e) => { setMonth(e.target.value); reset(); }} />
         {(type || province || month) && <button className="btn btn-ghost" onClick={() => { setType(""); setProvince(""); setMonth(""); reset(); }}>Clear filters</button>}
       </div>
-      <Alert message={res.error ?? ref.error} />
+      <Alert message={res.error ?? ref.error} onRetry={() => { res.reload(); ref.reload(); }} />
       {res.loading && !res.data ? <p>Loading...</p> : !rows.length && !res.error ? <EmptyState>No visits match these filters.</EmptyState> : (
         <div className="card !p-0 overflow-x-auto">
           <table className="rt">

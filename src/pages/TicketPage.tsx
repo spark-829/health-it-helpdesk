@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useAuth } from "../lib/auth";
+import { describeTicketChanges } from "../lib/history";
 import { errMsg, must, TICKET_COLS, useAsync, useRefData } from "../lib/data";
 import { supabase } from "../lib/supabase";
 import { CATEGORIES, PRIORITIES, SYSTEMS, type AuditRow, type Faq, type Ticket, type TicketComment } from "../lib/types";
@@ -20,11 +21,12 @@ export default function TicketPage() {
   const { profile, isStaff } = useAuth();
   const ref = useRefData();
   const nav = useNavigate();
-  const tid = Number(id);
+  const tid = /^\d{1,12}$/.test(id ?? "") ? Number(id) : NaN;
 
   const res = useAsync(async () => {
+    if (Number.isNaN(tid)) return { ticket: null, comments: [], lastVisit: null as string | null, people: new Map<string, string>() };
     const ticket = await must<Ticket | null>(supabase.from("hd_tickets").select(TICKET_COLS).eq("id", tid).maybeSingle());
-    if (!ticket) return { ticket: null, comments: [], lastVisit: null as string | null };
+    if (!ticket) return { ticket: null, comments: [], lastVisit: null as string | null, people: new Map<string, string>() };
     const [comments, visit] = await Promise.all([
       must<TicketComment[]>(supabase.from("hd_ticket_comments").select("id, ticket_id, author_id, body, is_internal, created_at")
         .eq("ticket_id", tid).order("created_at", { ascending: true }).limit(500)),
@@ -33,7 +35,12 @@ export default function TicketPage() {
           .order("visit_date", { ascending: false }).limit(1))
         : Promise.resolve([]),
     ]);
-    return { ticket, comments, lastVisit: visit[0]?.visit_date ?? null };
+    // names of facility users who wrote on the ticket (staff can read their profiles; facility users only see their own)
+    const others = [...new Set(comments.map((c) => c.author_id))];
+    const people = new Map<string, string>(isStaff && others.length
+      ? (await must<{ id: string; full_name: string }[]>(supabase.from("hd_profiles").select("id, full_name").in("id", others))).map((p) => [p.id, p.full_name])
+      : []);
+    return { ticket, comments, lastVisit: visit[0]?.visit_date ?? null, people };
   }, [tid, isStaff]);
 
   const [tab, setTab] = useState<"public" | "internal">("public");
@@ -58,7 +65,8 @@ export default function TicketPage() {
   const cur = { ...t, ...edit };
   const sla = slaState(t);
   const authorName = (c: TicketComment) =>
-    c.author_id === profile?.id ? "You" : ref.staffMap.get(c.author_id)?.full_name ?? (c.author_id === t.requester_id ? t.requester_name : "Facility");
+    c.author_id === profile?.id ? "You" : ref.staffMap.get(c.author_id)?.full_name ?? res.data?.people.get(c.author_id)
+      ?? (c.author_id === t.requester_id ? t.requester_name : `${fac?.name ?? "Facility"} user`);
 
   async function run(fn: () => Promise<void>) {
     setBusy(true); setError(null);
@@ -103,6 +111,8 @@ export default function TicketPage() {
         .eq("table_name", "hd_tickets").eq("row_id", String(tid)).order("at", { ascending: false }).limit(50)));
     } catch (e) { setError(errMsg(e)); }
   }
+
+  const historyNames = { staff: (sid: string) => ref.staffMap.get(sid)?.full_name, facility: (fid: string) => ref.facMap.get(fid)?.name };
 
   function saveAsFaq() {
     const lastReply = [...comments].reverse().find((c) => !c.is_internal && ref.staffMap.has(c.author_id));
@@ -239,7 +249,8 @@ export default function TicketPage() {
                     {history.map((h) => (
                       <li key={h.id}>
                         <span className="text-muted">{formatDateTime(h.at)}</span>{" "}
-                        {h.action === "insert" ? "Created" : Object.entries(h.changes ?? {}).map(([k, [a, b]]) => `${k}: ${String(a ?? "none")} to ${String(b ?? "none")}`).join("; ")}
+                        {h.action === "insert" ? "Created" : describeTicketChanges(h.changes, historyNames).join("; ") || "SLA times updated"}
+                        {h.actor && <span className="text-muted"> by {ref.staffMap.get(h.actor)?.full_name ?? res.data?.people.get(h.actor) ?? "facility user"}</span>}
                       </li>
                     ))}
                   </ul>

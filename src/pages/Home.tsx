@@ -50,12 +50,13 @@ function StaffHome() {
         supabase.from("hd_efhsis_submissions").select("facility_id, form, submitted_on").eq("period", latest).limit(1000)),
       must<Ticket[]>(supabase.from("hd_tickets").select(TICKET_COLS).eq("assignee_id", profile!.id)
         .in("status", ["Open", "Pending"]).order("resolve_due", { ascending: true }).limit(8)),
-      must<Ticket[]>(supabase.from("hd_tickets").select(TICKET_COLS).in("status", OPEN_STATUSES)
+      must<Ticket[]>(supabase.from("hd_tickets").select(TICKET_COLS).eq("status", "New")
         .is("assignee_id", null).order("created_at", { ascending: true }).limit(8)),
       must<Ticket[]>(supabase.from("hd_tickets").select(TICKET_COLS).in("status", OPEN_STATUSES)
-        .or(overdue).order("resolve_due", { ascending: true }).limit(8)),
+        .or(overdue).order("resolve_due", { ascending: true }).limit(16)),
     ]);
-    const attention = [...new Map([...unassigned, ...overdueRows].map((t) => [t.id, t])).values()].slice(0, 8);
+    // Unassigned new tickets plus overdue ones; tickets already in "Your queue" are left out.
+    const attention = [...new Map([...unassigned, ...overdueRows.filter((t) => t.assignee_id !== profile!.id)].map((t) => [t.id, t])).values()].slice(0, 8);
     return { openN, unassignedN, overdueN, toValidate, visits, subs, mine, attention };
   }, [profile?.id]);
 
@@ -79,7 +80,7 @@ function StaffHome() {
         <KpiTile label="Overdue SLA" value={d?.overdueN ?? "..."} to="/tickets?view=overdue" alert={!!d?.overdueN} />
         <KpiTile label="Account requests to validate" value={d?.toValidate ?? "..."} to="/accounts" />
         <KpiTile label={`eFHSIS compliance, ${monthShort(latest)}`} value={d ? compliance : "..."} to="/efhsis" />
-        <KpiTile label="Visits this month" value={d?.visits ?? "..."} to="/visits" />
+        <KpiTile label="Visits this month" value={d?.visits ?? "..."} to={`/visits?month=${monthStartOf().slice(0, 7)}`} />
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <section className="card">

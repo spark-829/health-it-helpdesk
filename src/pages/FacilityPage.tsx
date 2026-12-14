@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router";
 import { errMsg, invalidateFacilities, must, useAsync, useRefData } from "../lib/data";
 import { supabase } from "../lib/supabase";
 import { cellStatus, lastPeriods } from "../lib/efhsis";
-import { formatDate, manilaDate, monthShort, relativeTime } from "../lib/format";
+import { addMonths, formatDate, manilaDate, monthShort, relativeTime } from "../lib/format";
 import { READINESS_ITEMS, readinessScore } from "../lib/readiness";
 import { EMR_STATUSES, type AccountRequest, type EfhsisSubmission, type Ticket, type Visit } from "../lib/types";
 import Alert from "../components/Alert";
@@ -16,7 +16,7 @@ export default function FacilityPage() {
   const ref = useRefData();
   const fac = ref.facMap.get(id ?? "");
   const today = manilaDate();
-  const periods = lastPeriods(today, 6);
+  const periods = lastPeriods(addMonths(today.slice(0, 7) + "-01", -1), 6); // same 6 reporting months as the eFHSIS grid
   const [emr, setEmr] = useState<string | null>(null);
   const [ready, setReady] = useState<Record<string, boolean> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -24,6 +24,7 @@ export default function FacilityPage() {
   const [saved, setSaved] = useState<string | null>(null);
 
   const res = useAsync(async () => {
+    if (!/^[0-9a-f-]{36}$/i.test(id ?? "")) return null; // not a facility id: show "not found" without querying
     const [tickets, visits, subs, accounts] = await Promise.all([
       must<Ticket[]>(supabase.from("hd_tickets").select("id, subject, status, created_at, updated_at").eq("facility_id", id!).order("created_at", { ascending: false }).limit(8)),
       must<Visit[]>(supabase.from("hd_visits").select("id, visit_date, visit_type, purpose").eq("facility_id", id!).order("visit_date", { ascending: false }).limit(8)),
@@ -54,10 +55,10 @@ export default function FacilityPage() {
       <Alert message={error ?? res.error} />
       {saved && <p role="status" className="rounded bg-[#e3f4e8] px-3 py-2 text-ok">{saved}</p>}
       <div className="grid gap-3 md:grid-cols-2">
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           <section className="card">
             <h2 className="mb-1 text-lg">Details</h2>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 [&_dd]:break-words">
               <dt className="text-muted">Code</dt><dd>{fac.code}</dd>
               <dt className="text-muted">Type</dt><dd>{fac.type}</dd>
               <dt className="text-muted">Location</dt><dd>{fac.municipality}, {fac.province}</dd>
@@ -66,7 +67,7 @@ export default function FacilityPage() {
               <dt className="text-muted">Phone</dt><dd>{fac.phone ?? "-"}</dd>
             </dl>
             <div className="mt-3 flex items-end gap-2">
-              <label className="block flex-1"><span className="label">EMR status</span>
+              <label className="block min-w-0 flex-1"><span className="label">EMR status</span>
                 <select className="input" value={emr ?? fac.emr_status} onChange={(e) => setEmr(e.target.value)}>{EMR_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
               <button className="btn" disabled={busy || emr === null || emr === fac.emr_status} onClick={() => patch({ emr_status: emr }, "EMR status saved.")}>Save</button>
             </div>
@@ -84,7 +85,7 @@ export default function FacilityPage() {
             </ul>
           </section>
         </div>
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           {fac.type === "Hospital" && (
             <section className="card">
               <div className="mb-1 flex items-center justify-between">
@@ -109,7 +110,7 @@ export default function FacilityPage() {
             {!d?.tickets.length ? <p className="text-muted">No tickets.</p> : (
               <ul className="divide-y divide-line">{d.tickets.map((t) => (
                 <li key={t.id} className="flex items-center justify-between gap-2 py-1.5">
-                  <Link to={`/tickets/${t.id}`} className="truncate">#{t.id} {t.subject}</Link>
+                  <Link to={`/tickets/${t.id}`} className="min-w-0 truncate">#{t.id} {t.subject}</Link>
                   <span className="flex shrink-0 items-center gap-2"><span className="text-xs text-muted">{relativeTime(t.updated_at)}</span><StatusPill status={t.status} /></span>
                 </li>))}</ul>
             )}
@@ -125,7 +126,7 @@ export default function FacilityPage() {
             <h2 className="mb-1 text-lg">Account requests</h2>
             {!d?.accounts.length ? <p className="text-muted">No account requests.</p> : (
               <ul className="divide-y divide-line">{d.accounts.map((a) => (
-                <li key={a.id} className="flex items-center justify-between gap-2 py-1.5"><span className="truncate">{a.applicant_name} ({a.system})</span><StatusPill status={a.status} /></li>))}</ul>
+                <li key={a.id} className="flex items-center justify-between gap-2 py-1.5"><span className="min-w-0 truncate">{a.applicant_name} ({a.system})</span><StatusPill status={a.status} /></li>))}</ul>
             )}
           </section>
         </div>
