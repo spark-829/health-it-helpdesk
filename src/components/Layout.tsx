@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { Suspense, useState, type FormEvent } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import PageErrorBoundary from "./PageErrorBoundary";
 import { useAuth } from "../lib/auth";
 import Icon from "./Icon";
 
@@ -58,7 +59,7 @@ export default function Layout() {
             </button>
             <form onSubmit={search} className="flex-1 min-w-[160px] max-w-md" role="search">
               <input className="input" type="search" aria-label="Search tickets by number or subject"
-                placeholder="Search tickets by number or subject" value={q} onChange={(e) => setQ(e.target.value)} />
+                placeholder="Search tickets" value={q} onChange={(e) => setQ(e.target.value)} />
             </form>
             <details className="relative ml-auto">
               <summary className="cursor-pointer rounded-md border border-line px-3 py-1.5 font-semibold">{profile?.full_name}</summary>
@@ -72,7 +73,9 @@ export default function Layout() {
           </header>
           {open && <div id="mobile-nav" className="no-print border-b border-line bg-white min-[900px]:hidden">{links}</div>}
           <main className="flex-1 p-4" key={loc.pathname.split("/")[1]}>
-            <Outlet />
+            <PageErrorBoundary resetKey={loc.pathname}>
+              <Suspense fallback={<p>Loading...</p>}><Outlet /></Suspense>
+            </PageErrorBoundary>
           </main>
         </div>
       </div>

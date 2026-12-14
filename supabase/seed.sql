@@ -103,7 +103,7 @@ on conflict (id) do nothing;
 insert into public.hd_faqs (question, answer, system, views, created_by)
 select q, a, s, v, (select id from auth.users where email = 'ict.support@helpdesk-demo.test')
 from (values
- ('iClinicSys says "Invalid username or password" but the password is correct',
+ ('Cannot log in to iClinicSys: "Invalid username or password" but the password is correct',
   'Check that Caps Lock is off and the username has no extra space. Accounts lock after repeated wrong tries, so wait 15 minutes before trying again. If it still fails, file an account request of type "Password reset" in this helpdesk with the user''s name and position. Never share or send passwords by text or chat.',
   'iClinicSys', 87),
  ('iClinicSys will not sync or upload records to the server',

@@ -32,6 +32,8 @@ export default function Reports() {
   const [month, setMonth] = useState(addMonths(monthStartOf(manilaDate()), -1));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [returning, setReturning] = useState(false);
+  const [reason, setReason] = useState("");
 
   const res = useAsync(async () => {
     const start = monthStartIso(month);
@@ -58,6 +60,7 @@ export default function Reports() {
   const live = useMemo<MonthlyReport | null>(() => res.data && !ref.loading
     ? buildMonthlyReport({ ...res.data, facilities: ref.facilities }, month) : null, [res.data, ref.loading, ref.facilities, month]);
   const row = res.data?.row ?? null;
+  const known = !!res.data; // status is only shown once this month's row has loaded
   const status = row?.status ?? "Draft";
   const report = status !== "Draft" && row?.summary ? (row.summary as MonthlyReport) : live;
 
@@ -68,10 +71,14 @@ export default function Reports() {
   const send = () => run(async () => {
     let id = row?.id;
     if (!id) id = (await must<{ id: number }>(supabase.from("hd_monthly_reports").insert({ period: month }).select("id").single())).id;
-    await must(supabase.from("hd_monthly_reports").update({ status: "For approval", summary: live }).eq("id", id));
+    await must(supabase.from("hd_monthly_reports").update({ status: "For approval", summary: live, remarks: null }).eq("id", id));
   });
-  const setStatus = (s: "Approved" | "Draft") => run(async () => {
-    await must(supabase.from("hd_monthly_reports").update({ status: s }).eq("id", row!.id));
+  const approve = () => run(async () => {
+    await must(supabase.from("hd_monthly_reports").update({ status: "Approved" }).eq("id", row!.id));
+  });
+  const giveBack = () => run(async () => {
+    await must(supabase.from("hd_monthly_reports").update({ status: "Draft", remarks: reason.trim() }).eq("id", row!.id));
+    setReturning(false); setReason("");
   });
 
   function download() {
@@ -91,25 +98,35 @@ export default function Reports() {
       <div className="no-print flex flex-wrap items-end justify-between gap-2">
         <h1 className="text-2xl font-bold">Monthly report</h1>
         <label className="block"><span className="label">Month</span>
-          <input className="input" type="month" max={max} value={month.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value + "-01")} /></label>
+          <input className="input" type="month" max={max} value={month.slice(0, 7)} onChange={(e) => { if (e.target.value) { setMonth(e.target.value + "-01"); setReturning(false); } }} /></label>
       </div>
-      <Alert message={error ?? res.error ?? ref.error} />
+      <Alert message={error ?? res.error ?? ref.error} onRetry={error ? undefined : () => { res.reload(); ref.reload(); }} />
 
       <section className="card no-print flex flex-wrap items-center gap-3" aria-label="Approval">
-        <span className="font-semibold">Status:</span><StatusPill status={status} />
-        {status === "Approved" && <span>Approved by {name(row?.approved_by ?? null)} on {formatDate(row?.approved_at)}</span>}
-        {status === "For approval" && <span className="text-muted">Figures are frozen. Waiting for the unit head.</span>}
+        <span className="font-semibold">Status:</span>{known ? <StatusPill status={status} /> : <span className="text-muted">...</span>}
+        {known && status === "Approved" && <span>Approved by {name(row?.approved_by ?? null)} on {formatDate(row?.approved_at)}. Approved reports are locked.</span>}
+        {known && status === "For approval" && <span className="text-muted">Figures are frozen. Waiting for the unit head.</span>}
+        {known && status === "Draft" && row?.remarks && <span className="text-danger">Returned by the unit head: {row.remarks}</span>}
         <span className="ml-auto flex flex-wrap gap-2">
-          {status === "Draft" && <button className="btn" disabled={busy || !live || month >= currentMonth} onClick={send}>Send for approval</button>}
-          {status === "For approval" && isSupervisor && (
+          {known && status === "Draft" && <button className="btn" disabled={busy || !live || month >= currentMonth} onClick={send}>Send for approval</button>}
+          {known && status === "For approval" && isSupervisor && !returning && (
             <>
-              <button className="btn" disabled={busy} onClick={() => setStatus("Approved")}>Approve</button>
-              <button className="btn btn-danger" disabled={busy} onClick={() => setStatus("Draft")}>Return</button>
+              <button className="btn" disabled={busy} onClick={approve}>Approve</button>
+              <button className="btn btn-danger" disabled={busy} onClick={() => setReturning(true)}>Return</button>
             </>
           )}
           <button className="btn btn-ghost" onClick={() => window.print()} disabled={!report}>Print</button>
           <button className="btn btn-ghost" onClick={download} disabled={!report}>Download CSV</button>
         </span>
+        {returning && (
+          <form className="flex w-full flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); giveBack(); }}>
+            <label className="block min-w-0 flex-1"><span className="label">Reason for returning</span>
+              <input className="input" required minLength={5} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)}
+                placeholder="What should the staff fix before sending again?" autoFocus /></label>
+            <button className="btn btn-danger" disabled={busy || reason.trim().length < 5}>Return to staff</button>
+            <button type="button" className="btn btn-ghost" onClick={() => { setReturning(false); setReason(""); }}>Cancel</button>
+          </form>
+        )}
       </section>
 
       {res.loading && !res.data ? <p>Loading...</p> : !report ? null : (
