@@ -10,7 +10,7 @@ import Alert from "../components/Alert";
 import EmptyState from "../components/EmptyState";
 import StatusPill from "../components/StatusPill";
 
-const T_COLS = "id, facility_id, system, category, channel, subject, status, created_at, first_response_due, resolve_due, first_response_at, solved_at";
+const T_COLS = "id, facility_id, system, category, channel, subject, status, created_at, first_response_due, resolve_due, first_response_at, solved_at, arta_class, endorsed_unit";
 const pct = (n: number | null) => (n === null ? "-" : `${n}%`);
 
 function CountTable({ title, rows }: { title: string; rows: Count[] }) {
@@ -43,7 +43,7 @@ export default function Reports() {
     const ids = tickets.map((t) => t.id);
     const chunks: number[][] = [];
     for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100));
-    const [commentParts, visits, accounts, efhsis, rows] = await Promise.all([
+    const [commentParts, visits, accounts, efhsis, rows, csm] = await Promise.all([
       Promise.all(chunks.map((c) => must<ReportInput["comments"]>(supabase.from("hd_ticket_comments")
         .select("ticket_id, body, is_internal, created_at").in("ticket_id", c).eq("is_internal", false).limit(1000)))),
       must<ReportInput["visits"]>(supabase.from("hd_visits").select("visit_type, persons_trained, facility_id")
@@ -53,8 +53,10 @@ export default function Reports() {
         .eq("period", addMonths(month, -1)).limit(1000)),
       must<MonthlyReportRow[]>(supabase.from("hd_monthly_reports")
         .select("id, period, status, summary, remarks, prepared_by, prepared_at, approved_by, approved_at").eq("period", month).limit(1)),
+      must<NonNullable<ReportInput["csm"]>>(supabase.from("hd_csm_responses").select("sqd_time, sqd_communication, sqd_courtesy, sqd_outcome")
+        .gte("created_at", start).lt("created_at", end).limit(1000)),
     ]);
-    return { tickets, comments: commentParts.flat(), visits, accounts, efhsis, row: rows[0] ?? null };
+    return { tickets, comments: commentParts.flat(), visits, accounts, efhsis, csm, row: rows[0] ?? null };
   }, [month]);
 
   const live = useMemo<MonthlyReport | null>(() => res.data && !ref.loading
@@ -140,10 +142,11 @@ export default function Reports() {
             </div>
             <h2 className="text-xl">Monthly report of queries and actions, {monthLabel(report.month)}</h2>
           </header>
-          <section className="grid grid-cols-2 gap-3 min-[900px]:grid-cols-6" aria-label="Totals">
+          <section className="grid grid-cols-2 gap-3 min-[900px]:grid-cols-4" aria-label="Totals">
             {([["Tickets received", report.totals.received], ["Solved", report.totals.solved], ["Still open", report.totals.stillOpen],
-              ["First response SLA met", pct(report.totals.firstResponseMetPct)], ["Resolution SLA met", pct(report.totals.resolutionMetPct)],
-              ["Median resolution (hours)", report.totals.medianResolutionHours ?? "-"]] as [string, string | number][]).map(([l, v]) => (
+              ["First response target met (internal)", pct(report.totals.firstResponseMetPct)], ["Resolution target met (internal)", pct(report.totals.resolutionMetPct)],
+              ["Median resolution (hours)", report.totals.medianResolutionHours ?? "-"],
+              ["ARTA deadline met", pct(report.totals.artaMetPct ?? null)], ["Endorsed to other units", report.totals.endorsed ?? "-"]] as [string, string | number][]).map(([l, v]) => (
               <div key={l} className="card"><span className="block text-2xl font-bold">{v}</span><span className="text-sm text-muted">{l}</span></div>
             ))}
           </section>
@@ -163,6 +166,12 @@ export default function Reports() {
             </section>
           </div>
           <div className="space-y-3">
+            <section className="card">
+              <h3 className="mb-1 text-base">Client satisfaction (CSM)</h3>
+              <p className="text-sm">
+                {report.csm?.responses ? `${report.csm.responses} responses, average ${report.csm.average}/5, ${report.csm.satisfiedPct}% satisfied` : "No responses this month."}
+              </p>
+            </section>
             <section className="card">
               <h3 className="mb-1 text-base">eFHSIS compliance, {monthShort(report.efhsis.period)} reports due this month</h3>
               <p className="text-sm">On time {report.efhsis.onTime} of {report.efhsis.due} ({pct(report.efhsis.rate)})</p>

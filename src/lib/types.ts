@@ -5,12 +5,14 @@ export type System = "iClinicSys" | "iHOMIS" | "eFHSIS" | "Network" | "Hardware"
 export type Category =
   | "Login and account" | "Data entry" | "Sync and upload" | "Installation"
   | "Report generation" | "Hardware and network" | "Training request" | "Other";
-export type Channel = "Phone" | "Walk-in" | "Email" | "Portal" | "Site visit";
+export type Channel = "Phone" | "Walk-in" | "Email" | "Portal" | "Site visit" | "Facebook page";
 export type Priority = "Low" | "Normal" | "High" | "Urgent";
 export type TicketStatus = "New" | "Open" | "Pending" | "Solved" | "Closed";
 export type VisitType = "Installation" | "Training" | "Troubleshooting" | "Monitoring" | "Readiness assessment";
 export type AccountSystem = "iClinicSys" | "iHOMIS" | "eFHSIS";
-export type AccountRequestType = "New account" | "Password reset" | "Deactivate";
+export type AccountRequestType = "Add account" | "Edit information" | "Delete/disable account" | "Password reset";
+export type EmploymentStatus = "Regular" | "Contractual" | "Job Order" | "Coterminous" | "Consultant" | "Others";
+export type ArtaClass = "Simple" | "Complex" | "Highly technical";
 export type AccountStatus = "Submitted" | "Validated" | "Endorsed to KMITS" | "Issued" | "Returned";
 export type ReportStatus = "Draft" | "For approval" | "Approved";
 
@@ -19,11 +21,13 @@ export const CATEGORIES: Category[] = [
   "Login and account", "Data entry", "Sync and upload", "Installation",
   "Report generation", "Hardware and network", "Training request", "Other",
 ];
-export const CHANNELS: Channel[] = ["Phone", "Walk-in", "Email", "Portal", "Site visit"];
+export const CHANNELS: Channel[] = ["Phone", "Walk-in", "Email", "Portal", "Site visit", "Facebook page"];
 export const PRIORITIES: Priority[] = ["Low", "Normal", "High", "Urgent"];
 export const VISIT_TYPES: VisitType[] = ["Installation", "Training", "Troubleshooting", "Monitoring", "Readiness assessment"];
 export const ACCOUNT_SYSTEMS: AccountSystem[] = ["iClinicSys", "iHOMIS", "eFHSIS"];
-export const ACCOUNT_TYPES: AccountRequestType[] = ["New account", "Password reset", "Deactivate"];
+export const ACCOUNT_TYPES: AccountRequestType[] = ["Add account", "Edit information", "Delete/disable account", "Password reset"];
+export const EMPLOYMENT_STATUSES: EmploymentStatus[] = ["Regular", "Contractual", "Job Order", "Coterminous", "Consultant", "Others"];
+export const ARTA_CLASSES: ArtaClass[] = ["Simple", "Complex", "Highly technical"];
 export const EMR_STATUSES: EmrStatus[] = ["Not started", "Installed", "Trained", "Live"];
 
 export interface Facility {
@@ -35,6 +39,7 @@ export interface Facility {
   municipality: string;
   systems: string[];
   emr_status: EmrStatus;
+  nhfr_code: string | null;
   readiness: Record<string, boolean>;
   readiness_updated_at: string | null;
   contact_person: string | null;
@@ -82,6 +87,10 @@ export interface Ticket {
   resolve_due: string | null;
   first_response_at: string | null;
   solved_at: string | null;
+  arta_class: ArtaClass;
+  acknowledged_at: string | null;
+  endorsed_unit: string | null;
+  endorsed_at: string | null;
 }
 
 export interface TicketComment {
@@ -116,6 +125,10 @@ export interface AccountRequest {
   applicant_name: string;
   position: string;
   email: string | null;
+  employee_id_masked: string | null;
+  employment_status: EmploymentStatus | null;
+  head_name: string | null;
+  head_approved_on: string | null;
   check_employment: boolean;
   check_head_approval: boolean;
   check_training: boolean;
@@ -128,6 +141,16 @@ export interface AccountRequest {
   issued_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface CsmResponse {
+  ticket_id: number;
+  sqd_time: number;
+  sqd_communication: number;
+  sqd_courtesy: number;
+  sqd_outcome: number;
+  comment: string | null;
+  created_at: string;
 }
 
 export interface EfhsisSubmission {

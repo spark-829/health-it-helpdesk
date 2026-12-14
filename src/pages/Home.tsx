@@ -77,7 +77,7 @@ function StaffHome() {
       <div className="grid grid-cols-2 gap-3 min-[900px]:grid-cols-6">
         <KpiTile label="Open tickets" value={d?.openN ?? "..."} to="/tickets?view=open" />
         <KpiTile label="Unassigned" value={d?.unassignedN ?? "..."} to="/tickets?view=unassigned" />
-        <KpiTile label="Overdue SLA" value={d?.overdueN ?? "..."} to="/tickets?view=overdue" alert={!!d?.overdueN} />
+        <KpiTile label="Overdue (internal target)" value={d?.overdueN ?? "..."} to="/tickets?view=overdue" alert={!!d?.overdueN} />
         <KpiTile label="Account requests to validate" value={d?.toValidate ?? "..."} to="/accounts" />
         <KpiTile label={`eFHSIS compliance, ${monthShort(latest)}`} value={d ? compliance : "..."} to="/efhsis" />
         <KpiTile label="Visits this month" value={d?.visits ?? "..."} to={`/visits?month=${monthStartOf().slice(0, 7)}`} />

@@ -119,14 +119,18 @@ requests, eFHSIS status, FAQ.
 7. **Account requests** `/accounts`: tabs by status (To validate =
    Submitted, Validated, Endorsed to KMITS, Issued, Returned, All). Row click
    opens a side panel: applicant, position, facility, system, type; the three
-   checks as checkboxes (employment verified, signed by facility head,
-   finished system orientation); actions depend on status (Validate, Return
+   checks as checkboxes (employment verified, office head approval verified
+   on the signed form, finished system orientation); actions depend on status (Validate, Return
    with reason, Endorse to KMITS or Issue (eFHSIS is delegated:
    `hd_is_delegated`), Mark issued). Never store or show passwords: show
    "Credentials are released by KMITS directly to the applicant." Button
    "Print endorsement" on the Validated tab: printable page listing the
    validated non-delegated requests (`/accounts/endorsement`), then a button to
    mark them all Endorsed. Facility users: their requests + "New request" form.
+   The form follows the KMITS ICT Account Request Form (KMITS-ICTARF): request
+   type (Add account, Edit information, Delete/disable account, Password
+   reset), employee ID, employment status, office head name and approval date.
+   See "DOH process alignment (demo)".
 8. **eFHSIS** `/efhsis`: grid rows = facilities (grouped by province), columns
    = last 6 reporting months, each cell shows M1 and M2 as small marks: green
    On time, amber Late, red Missing, grey Not due yet. Due date = 15th of the
@@ -212,3 +216,23 @@ main session (impersonating each role).
 - Shared Auth project with RMS: helpdesk users have no `rms_profiles` row and
   RMS users have no `hd_profiles` row, so each app refuses the other's users.
 - GitHub Pages is static: deep links use `#/`.
+
+## DOH process alignment (demo)
+
+- KMITS-ICTARF: the head's approval (name and date) comes before ICT
+  validation; validation then endorsement to KMITS, target 3 working days from
+  endorsement to issue (overdue flag in the list and panel).
+- The employee ID is write-only: stored in `employee_id` (no client read grant),
+  shown as `employee_id_masked` (`****` plus the last 3 characters). It never
+  reaches `hd_audit_log`. New app selects must never list `employee_id`.
+- NHFR: every facility has a fictional code `NHFR-DEMO-nnnnn`. Without one the
+  database blocks new account requests, installation visits and any EMR status
+  above "Not started". Three facilities are left unregistered on purpose.
+- ARTA (RA 11032) deadline per ticket: Simple 3, Complex 7, Highly technical 20
+  working days (`src/lib/deadlines.ts`, fixed holidays only). The hour targets
+  stay and are labelled "internal target (demo)".
+- PACD intake: channel "Facebook page"; `acknowledged_at` (stamped on the first
+  staff action); "Endorse to another unit" closes the ticket and tells the
+  requester; one Client Satisfaction Measurement (CSM) form per solved ticket,
+  rated by the requester. The monthly report shows ARTA met %, endorsed count
+  and CSM results.

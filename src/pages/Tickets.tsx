@@ -4,7 +4,8 @@ import { useAuth } from "../lib/auth";
 import { OPEN_STATUSES, TICKET_COLS, useAsync, useRefData } from "../lib/data";
 import { supabase } from "../lib/supabase";
 import { PRIORITIES, SYSTEMS, type Ticket } from "../lib/types";
-import { relativeTime } from "../lib/format";
+import { artaDeadline } from "../lib/deadlines";
+import { formatDate, relativeTime } from "../lib/format";
 import Alert from "../components/Alert";
 import EmptyState from "../components/EmptyState";
 import PriorityTag from "../components/PriorityTag";
@@ -13,7 +14,7 @@ import StatusPill from "../components/StatusPill";
 
 const STAFF_VIEWS: [string, string][] = [
   ["mine", "Your open"], ["unassigned", "Unassigned"], ["open", "All open"], ["pending", "Pending"],
-  ["overdue", "Overdue SLA"], ["solved", "Solved (30 days)"], ["all", "All"],
+  ["overdue", "Overdue (internal target)"], ["solved", "Solved (30 days)"], ["all", "All"],
 ];
 const FACILITY_VIEWS: [string, string][] = [["open", "All open"], ["solved", "Solved (30 days)"], ["all", "All"]];
 const PAGE = 25;
@@ -92,7 +93,7 @@ export default function Tickets() {
       {res.loading && !res.data ? <p>Loading...</p> : !rows.length && !res.error ? <EmptyState>No tickets match this view.</EmptyState> : (
         <div className="card !p-0 overflow-x-auto">
           <table className="rt rt-compact">
-            <thead><tr><th>#</th><th>Subject</th><th>System</th><th>Priority</th><th>Status</th><th>Assignee</th><th>SLA</th><th>Updated</th></tr></thead>
+            <thead><tr><th>#</th><th>Subject</th><th>System</th><th>Priority</th><th>Status</th><th>Assignee</th><th>Target</th><th>Updated</th></tr></thead>
             <tbody>
               {rows.map((t) => (
                 <tr key={t.id}>
@@ -105,7 +106,13 @@ export default function Tickets() {
                   <td data-label="Priority"><PriorityTag priority={t.priority} /></td>
                   <td data-label="Status"><StatusPill status={t.status} /></td>
                   <td data-label="Assignee">{t.assignee_id ? ref.staffMap.get(t.assignee_id)?.full_name ?? "Staff" : <span className="text-muted">Unassigned</span>}</td>
-                  <td data-label="SLA"><SlaText t={t} status={t.status} /></td>
+                  <td data-label="Target"><SlaText t={t} status={t.status} />
+                    {OPEN_STATUSES.includes(t.status) && (() => {
+                      const a = artaDeadline(t);
+                      return a.overdue
+                        ? <span className="block text-sm font-semibold text-danger">ARTA overdue</span>
+                        : <span className="block text-sm text-muted">ARTA due {formatDate(a.due)}</span>;
+                    })()}</td>
                   <td data-label="Updated">{relativeTime(t.updated_at)}</td>
                 </tr>
               ))}

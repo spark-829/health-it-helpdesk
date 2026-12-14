@@ -9,7 +9,7 @@ const t = (id: number, over = {}) => ({
   id, facility_id: "f1", system: "eFHSIS" as const, category: "Other" as const, channel: "Phone" as const,
   subject: `Subject ${id}`, status: "Open" as const, created_at: "2026-11-05T01:00:00Z",
   first_response_due: "2026-11-05T09:00:00Z", resolve_due: "2026-11-08T01:00:00Z",
-  first_response_at: null, solved_at: null, ...over,
+  first_response_at: null, solved_at: null, arta_class: "Simple" as const, endorsed_unit: null as string | null, ...over,
 });
 
 describe("buildMonthlyReport", () => {
@@ -17,7 +17,7 @@ describe("buildMonthlyReport", () => {
     tickets: [
       t(1, { status: "Solved", first_response_at: "2026-11-05T02:00:00Z", solved_at: "2026-11-05T05:00:00Z" }),
       t(2, { facility_id: "f2", system: "iHOMIS", status: "Solved", first_response_at: "2026-11-06T00:00:00Z", solved_at: "2026-11-09T00:00:00Z" }),
-      t(3),
+      t(3, { endorsed_unit: "Records Section" }),
     ],
     comments: [
       { ticket_id: 1, body: "first", is_internal: false, created_at: "2026-11-05T02:00:00Z" },
@@ -35,6 +35,10 @@ describe("buildMonthlyReport", () => {
       { facility_id: "f1", period: "2026-10-01", form: "M2" as const, submitted_on: "2026-11-20" },
     ],
     facilities,
+    csm: [
+      { sqd_time: 5, sqd_communication: 5, sqd_courtesy: 5, sqd_outcome: 5 },
+      { sqd_time: 3, sqd_communication: 3, sqd_courtesy: 4, sqd_outcome: 5 },
+    ],
   };
   const r = buildMonthlyReport(input, "2026-11-01");
 
@@ -45,6 +49,11 @@ describe("buildMonthlyReport", () => {
     expect(r.totals.firstResponseMetPct).toBe(33); // t1 met; t2 late; t3 never answered
     expect(r.totals.resolutionMetPct).toBe(33);
     expect(r.totals.medianResolutionHours).toBe(49.5);
+  });
+  it("ARTA deadline, endorsed and CSM", () => {
+    expect(r.totals.artaMetPct).toBe(67); // t1 and t2 inside 3 working days; t3 still open past its deadline
+    expect(r.totals.endorsed).toBe(1);
+    expect(r.csm).toEqual({ responses: 2, average: 4.4, satisfiedPct: 75 });
   });
   it("breakdowns", () => {
     expect(r.bySystem[0]).toEqual({ key: "eFHSIS", count: 2 });
@@ -68,9 +77,32 @@ describe("buildMonthlyReport", () => {
     expect(csv).toContain('"Has, ""comma"""');
     expect(csv.split("\n")[0]).toBe("Section,Item,Value");
   });
+  it("csv has ARTA and CSM rows", () => {
+    const csv = toCsv(r);
+    expect(csv).toContain("ARTA deadline met %");
+    expect(csv).toContain("Satisfied %");
+  });
   it("csv neutralises formulas", () => {
     const csv = toCsv({ ...r, actions: [{ ...r.actions[0], subject: "=HYPERLINK(1)", action: "@x" }] });
     expect(csv).toContain("'=HYPERLINK(1)");
     expect(csv).toContain("'@x");
+  });
+});
+
+describe("running tickets in the current month", () => {
+  const base = {
+    comments: [], visits: [], accounts: [], efhsis: [], facilities,
+    tickets: [
+      t(1, { status: "Solved", first_response_at: "2026-11-05T02:00:00Z", solved_at: "2026-11-05T05:00:00Z" }),
+      t(2), // Simple, received Thu Nov 5, ARTA due Tue Nov 10
+    ],
+  };
+  it("does not count an open ticket as missed before its deadline", () => {
+    const r = buildMonthlyReport(base, "2026-11-01", new Date("2026-11-06T02:00:00Z"));
+    expect(r.totals.artaMetPct).toBe(100);
+  });
+  it("counts it as missed once the deadline has passed", () => {
+    const r = buildMonthlyReport(base, "2026-11-01", new Date("2026-11-12T02:00:00Z"));
+    expect(r.totals.artaMetPct).toBe(50);
   });
 });
