@@ -11,7 +11,7 @@ export default function Endorsement() {
   const ref = useRefData();
   const res = useAsync(async () => {
     const rows = await must<AccountRequest[]>(supabase.from("hd_account_requests")
-      .select("id, facility_id, system, request_type, applicant_name, position, email, status, validated_at")
+      .select("id, facility_id, system, request_type, applicant_name, position, email, employee_id_masked, employment_status, status, validated_at")
       .eq("status", "Validated").order("validated_at", { ascending: true }).limit(500));
     return rows.filter((r) => !isDelegated(r.system));
   }, []);
@@ -47,13 +47,15 @@ export default function Endorsement() {
         </div>
         <h2 className="mb-2 text-lg">Endorsement of validated username and password requests</h2>
         <p className="mb-2 text-sm text-muted">The following requests were validated: employment verified, signed by the facility head, system orientation finished. Credentials are released by KMITS directly to the applicants.</p>
+        <p className="print-only mb-2 text-sm">Full employee ID numbers are on the signed request forms.</p>
         {res.loading ? <p>Loading...</p> : !rows.length ? <EmptyState>No validated requests waiting for endorsement.</EmptyState> : (
           <table className="rt">
-            <thead><tr><th>#</th><th>Applicant</th><th>Position</th><th>Facility</th><th>System</th><th>Type</th><th>Validated</th></tr></thead>
+            <thead><tr><th>#</th><th>Applicant</th><th>Position</th><th>Employee ID / status</th><th>Facility</th><th>System</th><th>Type</th><th>Validated</th></tr></thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={r.id}>
                   <td data-label="#">{i + 1}</td><td data-label="Applicant">{r.applicant_name}</td><td data-label="Position">{r.position}</td>
+                  <td data-label="Employee ID / status">{r.employee_id_masked ?? "-"} · {r.employment_status ?? "-"}</td>
                   <td data-label="Facility">{ref.facMap.get(r.facility_id)?.name ?? ""}</td><td data-label="System">{r.system}</td>
                   <td data-label="Type">{r.request_type}</td><td data-label="Validated">{formatDate(r.validated_at)}</td>
                 </tr>

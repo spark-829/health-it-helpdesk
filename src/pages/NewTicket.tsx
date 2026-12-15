@@ -3,7 +3,8 @@ import { useNavigate } from "react-router";
 import { useAuth } from "../lib/auth";
 import { errMsg, must, useRefData } from "../lib/data";
 import { supabase } from "../lib/supabase";
-import { CATEGORIES, CHANNELS, PRIORITIES, SYSTEMS, type Faq } from "../lib/types";
+import { defaultArtaClass, ARTA_DAYS } from "../lib/deadlines";
+import { ARTA_CLASSES, CATEGORIES, CHANNELS, PRIORITIES, SYSTEMS, type Category, type Faq } from "../lib/types";
 import Alert from "../components/Alert";
 import Field from "../components/Field";
 import FacilitySelect from "../components/FacilitySelect";
@@ -16,7 +17,7 @@ export default function NewTicket() {
   const { facilities, error: refError } = useRefData();
   const [f, setF] = useState({
     facility_id: "", requester_name: "", channel: "Phone", system: "iClinicSys", category: "Login and account",
-    priority: "Normal", subject: "", description: "",
+    priority: "Normal", arta_class: "", subject: "", description: "",
   });
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [error, setError] = useState<string | null>(null);
@@ -24,6 +25,7 @@ export default function NewTicket() {
   const [sugg, setSugg] = useState<Suggestion[]>([]);
   const [suggError, setSuggError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
+  const artaDefault = defaultArtaClass(f.category as Category);
 
   useEffect(() => {
     const q = f.subject.trim();
@@ -49,7 +51,7 @@ export default function NewTicket() {
     try {
       const base = { system: f.system, category: f.category, subject: f.subject.trim(), description: f.description.trim() };
       const row = isStaff
-        ? { ...base, facility_id: f.facility_id, requester_name: f.requester_name.trim(), channel: f.channel, priority: f.priority }
+        ? { ...base, facility_id: f.facility_id, requester_name: f.requester_name.trim(), channel: f.channel, priority: f.priority, ...(f.arta_class ? { arta_class: f.arta_class } : {}) }
         : { ...base, facility_id: profile!.facility_id, requester_name: profile!.full_name, channel: "Portal" };
       const created = await must<{ id: number }>(supabase.from("hd_tickets").insert(row).select("id").single());
       nav(`/tickets/${created.id}`);
@@ -70,10 +72,12 @@ export default function NewTicket() {
             </div>
           </div>
         )}
-        <div className={`grid gap-3 ${isStaff ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+        <div className={`grid gap-3 ${isStaff ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-2"}`}>
           <Field label="System"><select className="input" value={f.system} onChange={(e) => set("system", e.target.value)}>{SYSTEMS.map((c) => <option key={c}>{c}</option>)}</select></Field>
           <Field label="Category"><select className="input" value={f.category} onChange={(e) => set("category", e.target.value)}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></Field>
           {isStaff && <Field label="Priority"><select className="input" value={f.priority} onChange={(e) => set("priority", e.target.value)}>{PRIORITIES.map((c) => <option key={c}>{c}</option>)}</select></Field>}
+          {isStaff && <Field label="ARTA class"><select className="input" value={f.arta_class} onChange={(e) => set("arta_class", e.target.value)}>
+            <option value="">Default for category: {artaDefault}</option>{ARTA_CLASSES.map((c) => <option key={c}>{c}</option>)}</select></Field>}
         </div>
         <Field label="Subject"><input className="input" required minLength={5} maxLength={200} value={f.subject} onChange={(e) => set("subject", e.target.value)} /></Field>
         {(sugg.length > 0 || suggError) && (
@@ -91,6 +95,7 @@ export default function NewTicket() {
           </section>
         )}
         <Field label="Description"><textarea className="input" required minLength={5} maxLength={8000} rows={5} value={f.description} onChange={(e) => set("description", e.target.value)} /></Field>
+        {!isStaff && <p className="text-sm text-muted">Citizen's Charter (RA 11032): we act on this within {ARTA_DAYS[artaDefault]} working days.</p>}
         <div className="flex gap-2">
           <button className="btn" disabled={busy || (isStaff && !f.facility_id)}>{busy ? "Saving..." : isStaff ? "Log ticket" : "Submit request"}</button>
           <button type="button" className="btn btn-ghost" onClick={() => nav(-1)}>Cancel</button>

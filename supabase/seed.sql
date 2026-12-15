@@ -330,7 +330,7 @@ begin
            case when st = 'Issued' then v_created + interval '5 days' end,
            v_created, v_created + interval '1 day'
     from (select case when random() < 0.5 then 'iClinicSys' when random() < 0.6 then 'eFHSIS' else 'iHOMIS' end as sys,
-                 case when random() < 0.7 then 'New account' when random() < 0.8 then 'Password reset' else 'Deactivate' end as rtype) s0
+                 case when random() < 0.7 then 'Add account' when random() < 0.8 then 'Password reset' else 'Delete/disable account' end as rtype) s0
     cross join lateral (select case
         when s0.sys = 'iHOMIS' and f.type <> 'Hospital' then null
         when i <= 2 then 'Submitted'
@@ -439,3 +439,6 @@ begin
             v_created, v_created);
   end loop;
 end $$;
+
+-- DOH process alignment: NHFR codes, ARTA classes, ICTARF fields, CSM answers (fictional)
+select public.hd_demo_backfill_doh();

@@ -1,18 +1,21 @@
 import { cellStatus, complianceRate, type CellStatus } from "./efhsis";
-import { addMonths, formatDate, monthLabel } from "./format";
+import { ARTA_DAYS, addWorkingDays } from "./deadlines";
+import { csmSummary } from "./csm";
+import { addMonths, formatDate, manilaDate, monthLabel } from "./format";
 import type {
-  AccountRequest, EfhsisSubmission, Facility, Ticket, TicketComment, Visit,
+  AccountRequest, CsmResponse, EfhsisSubmission, Facility, Ticket, TicketComment, Visit,
 } from "./types";
 
 export interface ReportInput {
   tickets: Pick<Ticket, "id" | "facility_id" | "system" | "category" | "channel" | "subject" | "status" | "created_at"
-    | "first_response_due" | "resolve_due" | "first_response_at" | "solved_at">[];
+    | "first_response_due" | "resolve_due" | "first_response_at" | "solved_at" | "arta_class" | "endorsed_unit">[];
   comments: Pick<TicketComment, "ticket_id" | "body" | "is_internal" | "created_at">[];
   visits: Pick<Visit, "visit_type" | "persons_trained" | "facility_id">[];
   accounts: Pick<AccountRequest, "status">[];
   /** submissions for the period reported on (the month before `month`, due on the 15th of `month`) */
   efhsis: Pick<EfhsisSubmission, "facility_id" | "period" | "form" | "submitted_on">[];
   facilities: Pick<Facility, "id" | "name" | "province" | "systems">[];
+  csm?: Pick<CsmResponse, "sqd_time" | "sqd_communication" | "sqd_courtesy" | "sqd_outcome">[];
 }
 
 export interface Count { key: string; count: number }
@@ -27,7 +30,11 @@ export interface MonthlyReport {
     firstResponseMetPct: number | null;
     resolutionMetPct: number | null;
     medianResolutionHours: number | null;
+    /** optional: summaries frozen before the DOH alignment lack these */
+    artaMetPct?: number | null;
+    endorsed?: number;
   };
+  csm?: { responses: number; average: number | null; satisfiedPct: number | null };
   bySystem: Count[];
   byCategory: Count[];
   byChannel: Count[];
@@ -63,10 +70,11 @@ function median(nums: number[]): number | null {
   return Math.round(v * 10) / 10;
 }
 
-export function buildMonthlyReport(input: ReportInput, month: string): MonthlyReport {
+export function buildMonthlyReport(input: ReportInput, month: string, now: Date = new Date()): MonthlyReport {
   const { tickets, comments, visits, accounts, efhsis, facilities } = input;
   const fac = new Map(facilities.map((f) => [f.id, f]));
-  const endMs = new Date(addMonths(month, 1).slice(0, 7) + "-01T00:00:00+08:00").getTime();
+  // A running ticket counts as missed only once its due time has passed (month end, or now for the current month).
+  const endMs = Math.min(new Date(addMonths(month, 1).slice(0, 7) + "-01T00:00:00+08:00").getTime(), now.getTime());
 
   const solvedSet = tickets.filter((t) => t.status === "Solved" || t.status === "Closed");
   const stillOpen = tickets.filter((t) => t.status === "New" || t.status === "Open" || t.status === "Pending");
@@ -84,6 +92,15 @@ export function buildMonthlyReport(input: ReportInput, month: string): MonthlyRe
       if (t.solved_at) { rsTotal++; if (new Date(t.solved_at).getTime() <= due) rsMet++; }
       else if (due < endMs) rsTotal++;
     }
+  }
+  // ARTA (RA 11032): working-day deadline by ticket class, counted from the day of receipt
+  let artaMet = 0, artaTotal = 0;
+  const nowYmd = manilaDate(now);
+  const monthEnd = addMonths(month, 1) < nowYmd ? addMonths(month, 1) : nowYmd;
+  for (const t of tickets) {
+    const due = addWorkingDays(manilaDate(new Date(t.created_at)), ARTA_DAYS[t.arta_class]);
+    if (t.solved_at) { artaTotal++; if (manilaDate(new Date(t.solved_at)) <= due) artaMet++; }
+    else if (due < monthEnd) artaTotal++;
   }
   const hours = tickets
     .filter((t) => t.solved_at)
@@ -130,7 +147,10 @@ export function buildMonthlyReport(input: ReportInput, month: string): MonthlyRe
       firstResponseMetPct: pct(frMet, frTotal),
       resolutionMetPct: pct(rsMet, rsTotal),
       medianResolutionHours: median(hours),
+      artaMetPct: pct(artaMet, artaTotal),
+      endorsed: tickets.filter((t) => t.endorsed_unit).length,
     },
+    csm: csmSummary(input.csm ?? []),
     bySystem: tally(tickets.map((t) => t.system)),
     byCategory: tally(tickets.map((t) => t.category)),
     byChannel: tally(tickets.map((t) => t.channel)),
@@ -174,8 +194,12 @@ export function toCsv(r: MonthlyReport): string {
   const rows: (string | number | null)[][] = [["Section", "Item", "Value"]];
   const t = r.totals;
   rows.push(["Totals", "Tickets received", t.received], ["Totals", "Solved", t.solved], ["Totals", "Still open", t.stillOpen]);
-  rows.push(["Totals", "First response SLA met %", t.firstResponseMetPct], ["Totals", "Resolution SLA met %", t.resolutionMetPct]);
+  rows.push(["Totals", "First response internal target met %", t.firstResponseMetPct],
+    ["Totals", "Resolution internal target met %", t.resolutionMetPct]);
+  rows.push(["Totals", "ARTA deadline met %", t.artaMetPct ?? null], ["Totals", "Endorsed to other units", t.endorsed ?? null]);
   rows.push(["Totals", "Median resolution hours", t.medianResolutionHours]);
+  rows.push(["CSM", "Responses", r.csm?.responses ?? null], ["CSM", "Average score (1-5)", r.csm?.average ?? null],
+    ["CSM", "Satisfied %", r.csm?.satisfiedPct ?? null]);
   for (const [name, list] of [["By system", r.bySystem], ["By category", r.byCategory], ["By channel", r.byChannel],
     ["By province", r.byProvince], ["Top facilities", r.topFacilities], ["Account requests", r.accounts]] as const) {
     for (const c of list) rows.push([name, c.key, c.count]);

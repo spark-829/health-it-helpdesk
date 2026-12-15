@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
+import { useAuth } from "../lib/auth";
 import { errMsg, invalidateFacilities, must, useAsync, useRefData } from "../lib/data";
 import { supabase } from "../lib/supabase";
 import { cellStatus, lastPeriods } from "../lib/efhsis";
@@ -14,6 +15,8 @@ import StatusPill from "../components/StatusPill";
 export default function FacilityPage() {
   const { id } = useParams();
   const ref = useRefData();
+  const { isStaff } = useAuth();
+  const [nhfr, setNhfr] = useState("");
   const fac = ref.facMap.get(id ?? "");
   const today = manilaDate();
   const periods = lastPeriods(addMonths(today.slice(0, 7) + "-01", -1), 6); // same 6 reporting months as the eFHSIS grid
@@ -60,6 +63,15 @@ export default function FacilityPage() {
             <h2 className="mb-1 text-lg">Details</h2>
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 [&_dd]:break-words">
               <dt className="text-muted">Code</dt><dd>{fac.code}</dd>
+              <dt className="text-muted">NHFR code</dt>
+              <dd>{fac.nhfr_code ? <>{fac.nhfr_code} <span className="text-muted">(fictional demo code)</span></> : <span className="font-semibold text-danger">Not registered</span>}
+                {!fac.nhfr_code && isStaff && (
+                  <span className="mt-1 flex gap-2">
+                    <input className="input" aria-label="NHFR code" pattern="NHFR-DEMO-[0-9]{5}" placeholder="NHFR-DEMO-12345" value={nhfr} onChange={(e) => setNhfr(e.target.value)} />
+                    <button className="btn" disabled={busy || !/^NHFR-DEMO-[0-9]{5}$/i.test(nhfr.trim())} onClick={() => patch({ nhfr_code: nhfr.trim().toUpperCase() }, "NHFR code saved.")}>Save code</button>
+                  </span>
+                )}
+              </dd>
               <dt className="text-muted">Type</dt><dd>{fac.type}</dd>
               <dt className="text-muted">Location</dt><dd>{fac.municipality}, {fac.province}</dd>
               <dt className="text-muted">Systems</dt><dd>{fac.systems.join(", ") || "none"}</dd>
@@ -69,8 +81,9 @@ export default function FacilityPage() {
             <div className="mt-3 flex items-end gap-2">
               <label className="block min-w-0 flex-1"><span className="label">EMR status</span>
                 <select className="input" value={emr ?? fac.emr_status} onChange={(e) => setEmr(e.target.value)}>{EMR_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
-              <button className="btn" disabled={busy || emr === null || emr === fac.emr_status} onClick={() => patch({ emr_status: emr }, "EMR status saved.")}>Save</button>
+              <button className="btn" disabled={busy || emr === null || emr === fac.emr_status || (!fac.nhfr_code && emr !== "Not started")} onClick={() => patch({ emr_status: emr }, "EMR status saved.")}>Save</button>
             </div>
+            {!fac.nhfr_code && (emr ?? fac.emr_status) !== "Not started" && <p className="mt-1 text-danger">Register the facility in NHFR first.</p>}
           </section>
           <section className="card">
             <h2 className="mb-1 text-lg">eFHSIS, last 6 months</h2>

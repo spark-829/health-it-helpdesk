@@ -2,6 +2,7 @@
 const LABELS: Record<string, string> = {
   status: "Status", priority: "Priority", assignee_id: "Assignee", system: "System", category: "Category",
   subject: "Subject", channel: "Channel", requester_name: "Requester", facility_id: "Facility",
+  arta_class: "ARTA class", endorsed_unit: "Endorsed to",
 };
 
 export function describeTicketChanges(
@@ -19,6 +20,7 @@ export function describeTicketChanges(
   for (const [key, [from, to]] of Object.entries(changes)) {
     if (key === "description") out.push("Description edited");
     else if (key === "first_response_at" && from === null && to !== null) out.push("First response sent");
+    else if (key === "acknowledged_at" && from === null && to !== null) out.push("Acknowledged");
     else if (key === "faq_id" && to !== null) out.push("Linked to an FAQ answer");
     else if (LABELS[key]) out.push(`${LABELS[key]}: ${show(key, from)} to ${show(key, to)}`);
     // due dates, solved_at and other internals are left out on purpose

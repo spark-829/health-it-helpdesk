@@ -15,6 +15,10 @@ describe("describeTicketChanges", () => {
     expect(describeTicketChanges({ first_response_at: [null, "2026-12-02T00:00:00Z"], description: ["a", "b"] }, names))
       .toEqual(["First response sent", "Description edited"]);
   });
+  it("shows acknowledgement and ARTA class changes", () => {
+    expect(describeTicketChanges({ acknowledged_at: [null, "2026-12-02T00:00:00Z"] }, names)).toEqual(["Acknowledged"]);
+    expect(describeTicketChanges({ arta_class: ["Simple", "Complex"] }, names)).toEqual(["ARTA class: Simple to Complex"]);
+  });
   it("handles a missing change set", () => {
     expect(describeTicketChanges(null, names)).toEqual([]);
   });

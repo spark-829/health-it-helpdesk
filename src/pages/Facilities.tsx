@@ -69,7 +69,7 @@ export default function Facilities() {
             <tbody>
               {rows.map((f) => (
                 <tr key={f.id}>
-                  <td data-label="Facility"><Link to={`/facilities/${f.id}`} className="font-semibold">{f.name}</Link><span className="block text-sm text-muted">{f.municipality}</span></td>
+                  <td data-label="Facility"><Link to={`/facilities/${f.id}`} className="font-semibold">{f.name}</Link>{!f.nhfr_code && <span className="block text-sm text-danger">No NHFR code</span>}<span className="block text-sm text-muted">{f.municipality}</span></td>
                   <td data-label="Type">{f.type}</td><td data-label="Province">{f.province}</td>
                   <td data-label="Systems">{f.systems.join(", ") || "-"}</td><td data-label="EMR status">{f.emr_status}</td>
                   <td data-label="Open tickets">{extra.data?.open.get(f.id) ?? (extra.data ? 0 : "...")}</td>

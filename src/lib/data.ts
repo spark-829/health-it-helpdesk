@@ -49,7 +49,7 @@ function loadRef() {
   if (!refPromise) {
     refPromise = Promise.all([
       must<Facility[]>(supabase.from("hd_facilities")
-        .select("id, code, name, type, province, municipality, systems, emr_status, readiness, readiness_updated_at, contact_person, phone")
+        .select("id, code, name, type, province, municipality, systems, emr_status, nhfr_code, readiness, readiness_updated_at, contact_person, phone")
         .order("name")),
       must<Profile[]>(supabase.from("hd_profiles")
         .select("id, full_name, title, role, facility_id, is_active").in("role", ["agent", "supervisor"]).order("full_name")),
@@ -75,7 +75,7 @@ export function useRefData() {
 }
 
 export const TICKET_COLS =
-  "id, facility_id, requester_id, requester_name, channel, system, category, subject, description, priority, status, assignee_id, faq_id, created_at, updated_at, first_response_due, resolve_due, first_response_at, solved_at";
+  "id, facility_id, requester_id, requester_name, channel, system, category, subject, description, priority, status, assignee_id, faq_id, created_at, updated_at, first_response_due, resolve_due, first_response_at, solved_at, arta_class, acknowledged_at, endorsed_unit, endorsed_at";
 
 export const OPEN_STATUSES = ["New", "Open", "Pending"];
 

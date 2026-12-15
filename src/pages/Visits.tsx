@@ -15,12 +15,14 @@ const PAGE = 25;
 const VISIT_SYSTEMS = SYSTEMS.slice(0, 3).concat(["Network", "Hardware"]) as string[];
 
 function LogVisit({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const { facilities } = useRefData();
+  const { facilities, facMap } = useRefData();
   const [f, setF] = useState({ facility_id: "", visit_date: manilaDate(), visit_type: "Troubleshooting", purpose: "", findings: "", actions_taken: "", persons_trained: "0", ticket_id: "" });
   const [systems, setSystems] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
+  const fac = facMap.get(f.facility_id);
+  const blocked = f.visit_type === "Installation" && !!fac && !fac.nhfr_code;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -40,6 +42,7 @@ function LogVisit({ onClose, onSaved }: { onClose: () => void; onSaved: () => vo
     <SidePanel title="Log a visit" onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
         <Alert message={error} />
+        {blocked && <Alert message="Register the facility in NHFR first." />}
         <FacilitySelect facilities={facilities} value={f.facility_id} onChange={(v) => set("facility_id", v)} required />
         <div className="grid grid-cols-2 gap-2">
           <Field label="Date"><input className="input" type="date" required value={f.visit_date} onChange={(e) => set("visit_date", e.target.value)} /></Field>
@@ -64,7 +67,7 @@ function LogVisit({ onClose, onSaved }: { onClose: () => void; onSaved: () => vo
           )}
           <Field label="Ticket # (optional)"><input className="input" type="number" min={1} value={f.ticket_id} onChange={(e) => set("ticket_id", e.target.value)} /></Field>
         </div>
-        <button className="btn w-full" disabled={busy || !f.facility_id}>{busy ? "Saving..." : "Save visit"}</button>
+        <button className="btn w-full" disabled={busy || blocked || !f.facility_id}>{busy ? "Saving..." : "Save visit"}</button>
       </form>
     </SidePanel>
   );
